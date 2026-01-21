@@ -12,22 +12,30 @@ EDITOR = os.environ.get("EDITOR", "vim")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
-text = sys.stdin.read()
-source_ = text.encode()
-# Assume every line is a different filename
+stdin_ = sys.stdin.read()
+# Encode it as UTF-8, probably unnecessary.
+source_ = stdin_.encode()
+# Assume every line is a different filename.
 old_names = source_.splitlines()
 
 with tempfile.NamedTemporaryFile(suffix=".tmp") as tf:
+    # Write out the input to the temporary file we'll open with our EDITOR.
     tf.write(source_)
     tf.flush()
 
+    # Open a /dev/tty in read-only mode.
     stdin_fd = os.open("/dev/tty", os.O_RDONLY)
+    # We'll want it at file descriptor 0 (STDIN), it might've not been opened
+    # there, so copy it.
     os.dup2(stdin_fd, 0)
+    # Close the old file descriptor.
     os.close(stdin_fd)
 
-    # Ensure the editor is closed
+    # Ensure the editor is closed.
     check_call([EDITOR, tf.name])
 
+    # Extract the edits, one line per filename to be mapped to the old
+    # filenames.
     new_names = open(tf.name).readlines()
 
 rename_count = 0
